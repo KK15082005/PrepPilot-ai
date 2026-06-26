@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>PrepPilot AI — Chat</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .chat-wrapper {
+      max-width: 840px;
+      margin: 36px auto;
+      padding: 0 20px 60px;
+    }
+    .chat-header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+    .chat-header h2 {
+      font-size: 28px;
+      font-weight: 800;
+      color: #0b1d33;
+      margin: 0 0 6px;
+    }
+    .chat-header p {
+      color: #4b6b8a;
+      font-size: 15px;
+      margin: 0;
+    }
+
+    /* Chat Box */
+    #chatbox {
+      background: #e9f5ff;
+      border: 1px solid #cde7ff;
+      border-radius: 16px;
+      padding: 20px;
+      min-height: 440px;
+      max-height: 520px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      scroll-behavior: smooth;
+    }
+
+    /* Bubbles */
+    .bubble {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      animation: fadeUp .28s ease;
+    }
+    @keyframes fadeUp {
+      from { opacity:0; transform:translateY(8px); }
+      to   { opacity:1; transform:translateY(0); }
+    }
+    .bubble.user { flex-direction: row-reverse; }
+
+    .bav {
+      width: 36px; height: 36px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 17px; flex-shrink: 0;
+    }
+    .bubble.user .bav  { background: linear-gradient(135deg,#0aa7d8,#1ecfff); }
+    .bubble.bot  .bav  { background: linear-gradient(135deg,#0f3b76,#1a5da6); }
+
+    .btxt {
+      background: #fff;
+      border: 1px solid #d0e8f5;
+      padding: 11px 15px;
+      border-radius: 14px;
+      max-width: 76%;
+      font-size: 14.5px;
+      line-height: 1.7;
+      color: #0b1d33;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .bubble.user .btxt {
+      background: linear-gradient(135deg,#0aa7d8,#0f3b76);
+      color: #fff;
+      border-color: transparent;
+    }
+
+    /* Typing dots */
+    .tdots span {
+      display: inline-block; width:7px; height:7px;
+      border-radius: 50%; background:#4b6b8a; margin:0 2px;
+      animation: tdot 1.2s infinite;
+    }
+    .tdots span:nth-child(2){ animation-delay:.2s; }
+    .tdots span:nth-child(3){ animation-delay:.4s; }
+    @keyframes tdot {
+      0%,80%,100%{ transform:translateY(0); }
+      40%        { transform:translateY(-6px); }
+    }
+
+    /* Quick chips */
+    .quick-btns {
+      display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px;
+    }
+    .qbtn {
+      background: #fff;
+      border: 1px solid #cde7ff;
+      color: #0f3b76;
+      padding: 7px 14px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: .2s;
+    }
+    .qbtn:hover { background:#0aa7d8; color:#fff; border-color:#0aa7d8; }
+
+    /* Input bar */
+    .chat-input-bar {
+      display: flex; gap: 10px; margin-top: 14px;
+    }
+    #userInput {
+      flex:1; padding:13px 18px;
+      border-radius:12px; border:1px solid #cde7ff;
+      font-size:15px; outline:none; background:#fff; color:#0b1d33;
+      transition: border-color .2s;
+      font-family: inherit;
+    }
+    #userInput:focus {
+      border-color:#0aa7d8;
+      box-shadow: 0 0 0 3px rgba(10,167,216,.12);
+    }
+    #sendBtn {
+      background: linear-gradient(135deg,#0aa7d8,#0f3b76);
+      color:#fff; border:none;
+      padding:13px 24px; border-radius:12px;
+      font-weight:700; font-size:15px;
+      cursor:pointer; white-space:nowrap;
+      transition: transform .15s, box-shadow .15s;
+      font-family: inherit;
+    }
+    #sendBtn:hover:not(:disabled) {
+      transform:translateY(-2px);
+      box-shadow:0 8px 20px rgba(10,167,216,.3);
+    }
+    #sendBtn:disabled { opacity:.5; cursor:not-allowed; }
+
+    /* Import notice */
+    .import-note {
+      display:none; margin-top:14px;
+      background:#d4f3ff; border:1px solid #a0dff5;
+      border-radius:10px; padding:10px 16px;
+      font-size:13.5px; color:#0a4060;
+      align-items:center; justify-content:space-between; gap:10px;
+    }
+    .import-note button {
+      background:#0aa7d8; color:#fff; border:none;
+      border-radius:8px; padding:6px 14px;
+      font-size:13px; font-weight:700; cursor:pointer;
+      font-family: inherit;
+    }
+
+    /* Error */
+    #errorBanner {
+      display:none; margin-top:10px;
+      background:#fff0f0; border:1px solid #ffc0c0;
+      border-radius:10px; padding:10px 16px;
+      font-size:13.5px; color:#a00;
+    }
+
+    /* API key panel */
+    .api-key-box {
+      background:#fffbe6; border:1px solid #ffe58f;
+      border-radius:12px; padding:16px 20px; margin-bottom:20px;
+      font-size:14px; color:#5c4400;
+    }
+    .api-key-box strong { display:block; margin-bottom:6px; font-size:15px; }
+    .api-key-row { display:flex; gap:10px; align-items:center; margin-top:8px; }
+    .api-key-row input {
+      flex:1; padding:9px 14px; border-radius:8px;
+      border:1px solid #ffd666; font-size:14px;
+      font-family:monospace; outline:none; background:#fff;
+    }
+    .api-key-row input:focus { border-color:#0aa7d8; }
+    .api-key-row button {
+      background:#0aa7d8; color:#fff; border:none;
+      padding:9px 18px; border-radius:8px;
+      font-weight:700; cursor:pointer; font-family:inherit;
+    }
+    .api-key-status { margin-top:6px; font-size:13px; }
+    .api-key-status.ok  { color:#006600; font-weight:600; }
+    .api-key-status.err { color:#cc0000; font-weight:600; }
+
+    /* Mode badge */
+    .mode-badge {
+      display:inline-block; padding:3px 10px;
+      border-radius:20px; font-size:12px; font-weight:700;
+      margin-left:8px; vertical-align:middle;
+    }
+    .mode-badge.live    { background:#d4f3ff; color:#005f80; }
+    .mode-badge.offline { background:#fff3cd; color:#7a5c00; }
+  </style>
+</head>
+<body>
+
+<!-- NAVBAR -->
+<header class="site-header">
+  <div class="header-inner">
+    <nav class="navbar">
+      <div class="navbar-left">
+        <a class="logo" href="index.html">
+          <img src="logo.png" alt="PrepPilot Logo" class="logo-img"/>
+        </a>
+      </div>
+      <div class="navbar-right">
+        <ul class="nav-links">
+          <li><a href="dashboard.html">Dashboard</a></li>
+          <li><a href="studyplanner.html">Plan</a></li>
+          <li><a href="resources.html">Resources</a></li>
+          <li><a href="opportunities.html">Opportunities</a></li>
+          <li><a href="profile.html">Profile</a></li>
+        </ul>
+      </div>
+    </nav>
+    <button id="mobileToggle" class="mobile-toggle">☰</button>
+  </div>
+</header>
+
+<!-- MAIN CHAT -->
+<div class="chat-wrapper">
+
+  <div class="chat-header">
+    <h2>🎓 PrepPilot AI Assistant <span class="mode-badge offline" id="modeBadge">Smart Mode</span></h2>
+    <p>Your calm, supportive career mentor for BTech students — ask me anything!</p>
+  </div>
+
+  
+  <div class="api-key-box" id="apiKeyBox">
+    <strong>🔑 Upgrade to Live AI (optional)</strong>
+    The chatbot works great without a key using Smart Mode. To get full Claude AI responses,
+    add your free Anthropic API key from
+    <a href="https://console.anthropic.com/settings/keys" target="_blank">console.anthropic.com</a>.
+    <div class="api-key-row">
+      <input type="password" id="apiKeyInput" placeholder="sk-ant-api03-…" autocomplete="off"/>
+      <button onclick="saveApiKey()">Activate</button>
+    </div>
+    <div class="api-key-status" id="apiKeyStatus"></div>
+    <p style="margin:6px 0 0; font-size:12px; color:#7a5c00;">
+      Key is stored in your browser only and sent directly to Anthropic's API. We never see it.
+      <a href="#" onclick="clearKey()" style="color:#005f80;">Remove key</a>
+    </p>
+  </div>
+
+  <!-- Chat window -->
+  <div id="chatbox">
+    <div class="bubble bot">
+      <div class="bav">🎓</div>
+      <div class="btxt">Hey there! I'm PrepPilot AI 👋
+
+I'm here to help you build a personalized career roadmap, choose the right skills, prep for placements, and reduce study anxiety.
+
+To get started — which year of BTech are you in, and what's your main goal right now? (e.g., placement, internship, Masters, startup)</div>
+    </div>
+  </div>
+
+  <!-- Quick chips -->
+  <div class="quick-btns">
+    <button class="qbtn" onclick="quickSend('I am in 1st year BTech')">1st Year</button>
+    <button class="qbtn" onclick="quickSend('I am in 2nd year BTech')">2nd Year</button>
+    <button class="qbtn" onclick="quickSend('I am in 3rd year BTech')">3rd Year</button>
+    <button class="qbtn" onclick="quickSend('I am in final year BTech')">Final Year</button>
+    <button class="qbtn" onclick="quickSend('Give me a 3-month DSA roadmap')">DSA Roadmap</button>
+    <button class="qbtn" onclick="quickSend('How do I prepare for Google?')">Google Prep</button>
+    <button class="qbtn" onclick="quickSend('I want to learn Web Development from scratch')">Web Dev</button>
+    <button class="qbtn" onclick="quickSend('Guide me for Machine Learning career')">ML Path</button>
+    <button class="qbtn" onclick="quickSend('How to crack Microsoft interview?')">Microsoft</button>
+    <button class="qbtn" onclick="quickSend('How to get my first internship?')">Internship</button>
+  </div>
+
+  <!-- Input bar -->
+  <div class="chat-input-bar">
+    <input type="text" id="userInput" placeholder="Ask PrepPilot anything..." autocomplete="off"/>
+    <button id="sendBtn" onclick="sendMessage()">Send →</button>
+  </div>
+
+  <!-- Import notice -->
+  <div class="import-note" id="importNote">
+    ✅ Roadmap tasks saved! Import them into your Study Planner.
+    <button onclick="window.location.href='studyplanner.html'">Open Planner →</button>
+  </div>
+
+  <div id="errorBanner"></div>
+</div>
+
+<script src="script.js"></script>
+<script>
+// ====================================================
+// GLOBALS
+// ====================================================
+const chatHistory = [];
+let ANTHROPIC_KEY = "";
+
+const SYSTEM_PROMPT = `You are PrepPilot, a calm, supportive career mentor for BTech students.
+You help students choose career paths (placements, internships, startups, Masters),
+build skill-based roadmaps, and reduce anxiety.
+Give clear, step-by-step plans with timelines, tasks, project ideas, and resources.
+When giving a roadmap, start each task line with exactly "- " so they can be auto-saved.
+Be warm, motivating, concise. Use emojis sparingly.`;
+
+// ====================================================
+// INIT — restore saved key
+// ====================================================
+(function init() {
+  const saved = localStorage.getItem("pp_api_key") || "";
+  if (saved && saved.startsWith("sk-ant")) {
+    ANTHROPIC_KEY = saved;
+    document.getElementById("apiKeyBox").style.display = "none";
+    document.getElementById("modeBadge").textContent = "Live AI";
+    document.getElementById("modeBadge").className = "mode-badge live";
+  }
+})();
+
+// ====================================================
+// API KEY MANAGEMENT
+// ====================================================
+function saveApiKey() {
+  const val = document.getElementById("apiKeyInput").value.trim();
+  const status = document.getElementById("apiKeyStatus");
+  if (!val.startsWith("sk-ant")) {
+    status.textContent = "❌ Invalid key — must start with sk-ant…";
+    status.className = "api-key-status err";
+    return;
+  }
+  ANTHROPIC_KEY = val;
+  localStorage.setItem("pp_api_key", val);
+  status.textContent = "✅ Live AI activated!";
+  status.className = "api-key-status ok";
+  document.getElementById("modeBadge").textContent = "Live AI";
+  document.getElementById("modeBadge").className = "mode-badge live";
+  setTimeout(() => { document.getElementById("apiKeyBox").style.display = "none"; }, 1500);
+}
+
+function clearKey() {
+  ANTHROPIC_KEY = "";
+  localStorage.removeItem("pp_api_key");
+  document.getElementById("apiKeyInput").value = "";
+  document.getElementById("apiKeyStatus").textContent = "Key removed.";
+  document.getElementById("modeBadge").textContent = "Smart Mode";
+  document.getElementById("modeBadge").className = "mode-badge offline";
+}
+
+// ====================================================
+// SMART OFFLINE RESPONSES
+// ====================================================
+function smartReply(msg) {
+  const m = msg.toLowerCase();
+
+  if (/\b1st|first|1 year\b/.test(m)) return `Great! As a 1st year BTech student, you have the best asset — time! 🎯
+
+Focus roadmap:
+- Master 1 language (C++ or Python) — start with basics
+- Solve 20–30 easy problems on LeetCode slowly
+- Build habits: 1–2 hrs of focused study daily
+- Explore domains: try HTML/CSS, a Python script, an app
+- Learn Git & GitHub (every developer needs this!)
+
+Next question — what's your goal: Placement, Masters, Startup, or Skill-building?`;
+
+  if (/\b2nd|second|2 year\b/.test(m)) return `2nd Year — the perfect acceleration phase! 🚀
+
+Your action plan:
+- DSA: Arrays → LinkedList → Recursion → Trees → Graphs
+- Pick a domain (Web Dev / ML / App Dev) and build 2 real projects
+- Solve 3–5 LeetCode problems/week, move from Easy to Medium
+- CS core: start OS and DBMS basics
+- Build your GitHub profile — keep it active
+
+What domain interests you? I'll give a focused roadmap!`;
+
+  if (/\b3rd|third|3 year\b/.test(m)) return `3rd Year — internship + DSA mode! 🔥
+
+Priority tasks:
+- DSA: target 150+ problems (50% Medium)
+- Apply actively: LinkedIn, Unstop, Internshala, AngelList
+- Build 2 strong portfolio projects (not just tutorials)
+- Study CS core: OS, DBMS, CN, OOP
+- Practice mock interviews weekly
+
+Which company or domain are you targeting? I'll customize the plan.`;
+
+  if (/\bfinal|4th|fourth|4 year\b/.test(m)) return `Final Year — Placement Mode ON! 💼
+
+Execution plan:
+- DSA: 200+ problems, Heavy focus on Medium & Hard
+- System Design basics (product companies ask this)
+- Polish your resume — 1 page, quantified achievements
+- Mock interviews 2–3x per week (Pramp, peers)
+- Apply on-campus + off-campus simultaneously
+
+Which companies are you targeting? I'll tailor the prep!`;
+
+  if (/google/.test(m)) return `Google Prep Roadmap 🟢
+
+Core focus areas:
+- DSA: 250+ LeetCode (Medium/Hard focus) — Google tag problems
+- Topics: Trees, Graphs, Dynamic Programming, Backtracking, Sliding Window
+- System Design basics (Grokking the System Design)
+- Behavioral: STAR method, leadership & impact stories
+- Mock interviews: Pramp, Interviewing.io
+
+Timeline: 4–6 months of consistent daily practice.
+Want a week-wise 6-month Google prep plan?`;
+
+  if (/microsoft/.test(m)) return `Microsoft Prep Roadmap 🔵
+
+Key areas:
+- DSA: 180–200 LeetCode (Medium focus), Microsoft tag problems
+- CS Core: OOP, OS, DBMS — Microsoft cares a lot!
+- Strong 2–3 projects you can explain deeply
+- Behavioral round: explain your thinking & trade-offs
+- Practice: InterviewBit + Coding Ninjas
+
+Timeline: 3–4 months. Want a month-wise roadmap?`;
+
+  if (/web|frontend|backend|react|node/.test(m)) return `Web Development Roadmap 🌐
+
+Phase 1 (3 weeks): HTML + CSS — build 3 static pages
+Phase 2 (4 weeks): JavaScript — DOM, ES6, async/await
+Phase 3 (5 weeks): React.js — components, hooks, state
+Phase 4 (4 weeks): Node.js + Express — REST APIs
+Phase 5 (3 weeks): MongoDB or MySQL — database basics
+Phase 6 (ongoing): Deploy on Vercel/Render, build projects
+
+Best free resources:
+- The Odin Project (complete web curriculum)
+- Apna College Web Dev playlist
+- javascript.info
+
+How many hours/day can you give? I'll make a week-wise plan!`;
+
+  if (/\bdsa|data structure|algorithm|leetcode\b/.test(m)) return `DSA Complete Roadmap 📊
+
+Week 1–2: Arrays, Strings, Two Pointers, Sliding Window
+Week 3–4: LinkedList, Stack, Queue, Monotonic Stack
+Week 5–6: Recursion, Backtracking, Binary Search
+Week 7–9: Trees, BST, Heap, Trie
+Week 10–12: Graphs (BFS/DFS, Dijkstra, Union-Find)
+Week 13–16: Dynamic Programming (1D → 2D → advanced)
+
+Daily practice:
+- 2 problems/day on LeetCode
+- Weekly mock contest
+
+Best resources:
+- Striver's A2Z Sheet (free — best!)
+- Apna College DSA playlist
+- NeetCode150 for revisions
+
+Tell me your timeline (1 / 3 / 6 months) for a custom plan!`;
+
+  if (/\bml|machine learning|deep learning|ai career\b/.test(m)) return `Machine Learning Career Roadmap 🤖
+
+Month 1 — Foundations:
+- Python: NumPy, Pandas, Matplotlib
+- Math: Linear Algebra, Probability, Statistics basics
+
+Month 2–3 — Core ML:
+- Regression, Classification, SVM, Decision Trees, Random Forest
+- Tools: Scikit-learn, Jupyter Notebook
+- Kaggle beginner competitions
+
+Month 4–5 — Deep Learning:
+- Neural Networks, CNNs, RNNs, Transformers basics
+- PyTorch (recommended) or TensorFlow
+- Build image classification + NLP projects
+
+Month 6+ — Specialization:
+- Choose: NLP / Computer Vision / Reinforcement Learning
+- Research papers + Kaggle + GitHub projects
+
+Best resources:
+- Andrew Ng Coursera ML course (free to audit)
+- fast.ai (project-first approach)
+- Krish Naik YouTube
+
+What's your current Python level?`;
+
+  if (/internship/.test(m)) return `How to Land Your First Internship 💼
+
+Step 1 — Build your digital profile:
+- GitHub: 2–3 projects with good READMEs
+- LinkedIn: fully filled, 200+ connections
+- Resume: 1-page, clean format (use Overleaf)
+
+Step 2 — Apply everywhere, daily:
+- LinkedIn Jobs → "SDE Intern" / "Web Dev Intern"
+- Unstop, Internshala, AngelList (for startups)
+- Company career pages directly (surprise: less competition!)
+
+Step 3 — Prep for interviews:
+- DSA basics: Arrays, Strings, LinkedList (50 problems)
+- 1–2 projects you can explain confidently end-to-end
+
+Step 4 — Network actively:
+- Connect with seniors on LinkedIn → ask for referrals
+- Referrals increase your chances by 5–10x!
+
+Which domain are you targeting? (Web Dev / ML / App / Fullstack)`;
+
+  if (/resume|cv/.test(m)) return `Resume Tips for Freshers 📄
+
+Must-follow rules:
+- 1 page only — recruiters spend 6 seconds on it
+- Order: Contact → Education → Skills → Projects → Experience → Achievements
+- Quantify everything: "Reduced API load time by 35%" beats "Improved performance"
+- Projects > Experience for freshers — put 2–3 strong projects
+- Skills: only list things you're ready to be interviewed on
+
+Common mistakes to avoid:
+- Generic objective statement (remove it!)
+- Using tables in Word (ATS systems hate it — use Overleaf/LaTeX)
+- Spelling errors — proofread 3 times
+
+Free tools: Overleaf (LaTeX), Novoresume, Resume.io
+
+Want a recommended resume template structure?`;
+
+  // Default
+  return `I'm here to guide you! 😊
+
+To build your perfect roadmap, tell me:
+1. Which year of BTech are you in?
+2. What is your goal? (Placement / Internship / Masters / Startup / Skill-building)
+3. How many hours can you study per day?
+
+The more specific you are, the better your personalized plan will be! 🎯
+
+You can also try the quick buttons above to get started instantly.`;
+}
+
+// ====================================================
+// SEND MESSAGE — tries Claude API, falls back to smart
+// ====================================================
+async function sendMessage() {
+  const input   = document.getElementById("userInput");
+  const sendBtn = document.getElementById("sendBtn");
+  const text    = input.value.trim();
+  if (!text) return;
+
+  input.value = "";
+  sendBtn.disabled = true;
+  hideError();
+  appendBubble("user", text);
+  chatHistory.push({ role: "user", content: text });
+
+  const typId = showTyping();
+  let reply = "";
+
+  if (ANTHROPIC_KEY) {
+    try {
+      const res = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-api-key": ANTHROPIC_KEY,
+          "anthropic-version": "2023-06-01",
+          "anthropic-dangerous-direct-browser-access": "true"
+        },
+        body: JSON.stringify({
+          model: "claude-sonnet-4-20250514",
+          max_tokens: 1000,
+          system: SYSTEM_PROMPT,
+          messages: chatHistory
+        })
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        reply = data.content?.[0]?.text || "";
+      } else {
+        const errJson = await res.json().catch(() => ({}));
+        showError("API error: " + (errJson.error?.message || res.status) + " — showing Smart Mode reply.");
+        reply = smartReply(text);
+      }
+    } catch (e) {
+      showError("Network error — showing Smart Mode reply instead.");
+      reply = smartReply(text);
+    }
+  } else {
+    // No key — smart offline mode with a small delay
+    await new Promise(r => setTimeout(r, 600));
+    reply = smartReply(text);
+  }
+
+  removeTyping(typId);
+  chatHistory.push({ role: "assistant", content: reply });
+  appendBubble("bot", reply);
+
+  // Auto-save bullet tasks for planner import
+  const tasks = [...reply.matchAll(/^- (.+)/gm)].map(m => m[1].trim());
+  if (tasks.length > 0) {
+    localStorage.setItem("aiRoadmap", JSON.stringify(tasks));
+    document.getElementById("importNote").style.display = "flex";
+  }
+
+  sendBtn.disabled = false;
+  input.focus();
+}
+
+// ====================================================
+// UI HELPERS
+// ====================================================
+function quickSend(t) {
+  document.getElementById("userInput").value = t;
+  sendMessage();
+}
+
+function appendBubble(role, text) {
+  const box = document.getElementById("chatbox");
+  const wrap = document.createElement("div");
+  wrap.className = "bubble " + role;
+
+  const av = document.createElement("div");
+  av.className = "bav";
+  av.textContent = role === "user" ? "👤" : "🎓";
+
+  const bt = document.createElement("div");
+  bt.className = "btxt";
+  bt.textContent = text;
+
+  wrap.appendChild(av);
+  wrap.appendChild(bt);
+  box.appendChild(wrap);
+  box.scrollTop = box.scrollHeight;
+}
+
+function showTyping() {
+  const box = document.getElementById("chatbox");
+  const id  = "t" + Date.now();
+  const div = document.createElement("div");
+  div.className = "bubble bot";
+  div.id = id;
+  div.innerHTML = '<div class="bav">🎓</div><div class="btxt tdots"><span></span><span></span><span></span></div>';
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+  return id;
+}
+
+function removeTyping(id) {
+  const el = document.getElementById(id);
+  if (el) el.remove();
+}
+
+function showError(msg) {
+  const b = document.getElementById("errorBanner");
+  b.textContent = "⚠️ " + msg;
+  b.style.display = "block";
+}
+
+function hideError() {
+  document.getElementById("errorBanner").style.display = "none";
+}
+
+document.getElementById("userInput").addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+});
+</script>
+</body>
+</html>
